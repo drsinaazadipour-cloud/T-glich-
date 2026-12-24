@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dr. Sina Azadipour | Azadipour MD</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <div id="intro-overlay">
+        <div class="intro-content">
+            <h1 class="intro-title">Mein Ultimatives Ziel</h1>
+            <h2 class="intro-subtitle">Der reichste Mann der Welt.<br>Der beste Herzchirurg der Welt.</h2>
+            <div class="intro-line"></div>
+        </div>
+    </div>
+
+    <div class="background-image"></div>
+
+    <header>
+        <div class="logo">
+            <h1>Dr. Sina Azadipour</h1>
+            <p>Herzchirurg | Managing Director</p>
+        </div>
+        <nav class="glass-nav">
+            <a href="index.html" class="active">Dashboard</a>
+            <a href="schedule.html">Wochenplan</a>
+            <a href="calendar.html">Kalender</a>
+            <a href="wasted.html">Zeitverlust</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="goal-cards-section">
+            <div class="goal-grid">
+                <a href="schedule.html" class="goal-card">
+                    <div class="goal-bg" style="background-image: url('https://images.unsplash.com/photo-1551076805-e1869043e560?q=80&w=2000&auto=format&fit=crop');"></div>
+                    <div class="goal-overlay">
+                        <h2>Der beste Herzchirurg</h2>
+                        <p>Maximale Präzision. Lebensrettende Exzellenz.</p>
+                    </div>
+                </a>
+                <a href="wasted.html" class="goal-card">
+                    <div class="goal-bg" style="background-image: url('https://images.unsplash.com/photo-1565514020179-026b92b84bb6?q=80&w=2000&auto=format&fit=crop');"></div>
+                    <div class="goal-overlay">
+                        <h2>Der reichste Mann</h2>
+                        <p>Jede Sekunde ist wertvoll. Keine Zeit für Mittelmaß.</p>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <section class="hero glass-panel">
+            <div class="time-value-container">
+                <div class="time-box glass-inner">
+                    <h4>Verbleibender Wert (Heute)</h4>
+                    <div id="timeValue" class="value-display">$0</div>
+                </div>
+                <div class="time-box glass-inner">
+                    <h4>Verschwendete Zeit</h4>
+                    <div id="wastedValue" class="value-display danger">$0</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="charts-section">
+            <h2 class="section-title">Performance Dashboard</h2>
+            <div class="chart-grid-luxury">
+                <div class="chart-container glass-panel">
+                    <h3 class="chart-title">Tagesübersicht (Daily)</h3>
+                    <canvas id="dailyChart"></canvas>
+                </div>
+                <div class="chart-container glass-panel">
+                    <h3 class="chart-title">Wochenfortschritt (Weekly)</h3>
+                    <canvas id="weeklyChart"></canvas>
+                </div>
+                <div class="chart-container glass-panel">
+                    <h3 class="chart-title">Monatsanalyse (Monthly)</h3>
+                    <canvas id="monthlyChart"></canvas>
+                </div>
+                <div class="chart-container glass-panel">
+                    <h3 class="chart-title">Jahresziel (Yearly)</h3>
+                    <canvas id="yearlyChart"></canvas>
+                </div>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

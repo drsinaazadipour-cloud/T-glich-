@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wochenplan | Dr. Sina Azadipour</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <div class="background-image"></div>
+
+    <header>
+        <div class="logo">
+            <h1>Dr. Sina Azadipour</h1>
+            <p>Herzchirurg | Managing Director</p>
+        </div>
+        <nav class="glass-nav">
+    <a href="index.html">Dashboard</a>
+    <a href="schedule.html">Wochenplan</a>
+    <a href="calendar.html">Kalender</a>
+    <a href="wasted.html">Zeitverlust</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="schedule-header">
+            <h2 class="section-title">12-Wochen-Plan</h2>
+            <p class="sub-text" style="text-align:center; margin-bottom: 20px;">Klicken Sie auf das ✎ Symbol, um Aufgaben zu bearbeiten.</p>
+            
+            <div class="week-selector glass-panel">
+                <button class="week-btn active" data-week="1">Woche 1</button>
+                <button class="week-btn" data-week="2">Woche 2</button>
+                <button class="week-btn" data-week="3">Woche 3</button>
+                <button class="week-btn" data-week="4">Woche 4</button>
+                <button class="week-btn" data-week="5">Woche 5</button>
+                <button class="week-btn" data-week="6">Woche 6</button>
+                <button class="week-btn" data-week="7">Woche 7</button>
+                <button class="week-btn" data-week="8">Woche 8</button>
+                <button class="week-btn" data-week="9">Woche 9</button>
+                <button class="week-btn" data-week="10">Woche 10</button>
+                <button class="week-btn" data-week="11">Woche 11</button>
+                <button class="week-btn" data-week="12">Woche 12</button>
+            </div>
+        </section>
+
+        <section class="schedule-grid" id="scheduleContainer">
+            <!-- Dynamic Content -->
+        </section>
+    </main>
+</body>
+</html>

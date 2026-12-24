@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zeitverlust | Dr. Sina Azadipour</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <div class="background-image"></div>
+
+    <header>
+        <div class="logo">
+            <h1>Dr. Sina Azadipour</h1>
+            <p>Herzchirurg | Managing Director</p>
+        </div>
+        <nav class="glass-nav">
+            <a href="index.html">Dashboard</a>
+            <a href="schedule.html">Wochenplan</a>
+            <a href="calendar.html">Kalender</a>
+            <a href="wasted.html" class="active">Zeitverlust</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero glass-panel">
+            <h2 class="section-title">Zeitverlust & Schulden</h2>
+
+            <div class="debt-box glass-inner">
+                <h4>Aktuelle Zeitschuld</h4>
+                <div id="debtValue" class="value-display danger">0 €</div>
+                <p class="sub-text-small">Dieser Betrag muss durch harte Arbeit ausgeglichen werden.</p>
+            </div>
+
+            <div class="wasted-form-container glass-inner">
+                <h3>Zeitverlust erfassen</h3>
+                <form id="wastedForm" novalidate>
+                    <div class="input-group">
+                        <label>Von (Startzeit)</label>
+                        <input type="time" id="wastedStart" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Bis (Endzeit)</label>
+                        <input type="time" id="wastedEnd" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Warum? (Ursache)</label>
+                        <input type="text" id="wastedReason" required placeholder="z.B. Zu viel Social Media">
+                    </div>
+                    <div class="input-group">
+                        <label>Was ist die Lösung für nächstes Mal?</label>
+                        <input type="text" id="wastedSolution" required placeholder="z.B. Handy in anderen Raum legen">
+                    </div>
+                    <button type="submit" class="submit-btn">Schuld eintragen</button>
+                </form>
+            </div>
+        </section>
+
+        <section class="log-section glass-panel">
+            <h3>Historie der Zeitverluste</h3>
+            <ul id="wastedList" class="wasted-list"></ul>
+        </section>
+    </main>
+</body>
+</html>
