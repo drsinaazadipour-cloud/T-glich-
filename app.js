@@ -3,7 +3,11 @@
    v2 – Weeks 1–12 FIX
    ========================================= */
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+
+    if (window.azadipourCloudReady) {
+        await window.azadipourCloudReady;
+    }
 
     const CONFIG = {
         HOURLY_RATE: 500,
