@@ -1,83 +1,440 @@
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#030303">
+
   <title>Gedanken & Ideen | Dr. Sina Azadipour</title>
+
   <link rel="stylesheet" href="style.css">
+
+  <!-- SUPABASE CLOUD CONNECTION -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="supabase-config.js" defer></script>
+  <script src="cloud-sync.js" defer></script>
+
   <style>
-    :root { --idea-gold:#d4af37; }
-    .ideas-intro { text-align:center; margin:12px 0 30px; }
-    .ideas-intro .eyebrow { color:var(--idea-gold); font-size:.72rem; letter-spacing:4px; text-transform:uppercase; margin-bottom:12px; }
-    .ideas-intro h2 { font-family:'Cinzel',serif; font-size:clamp(2rem,4vw,3rem); margin-bottom:12px; }
-    .ideas-intro p { color:#aaa; line-height:1.7; max-width:680px; margin:auto; }
-    .idea-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:15px; margin:28px 0; }
-    .idea-stat { padding:20px; text-align:center; }
-    .idea-stat strong { display:block; font-family:'Cinzel',serif; font-size:2rem; margin-bottom:5px; }
-    .idea-stat span { font-size:.72rem; color:#999; letter-spacing:1.5px; text-transform:uppercase; }
-    .idea-layout { display:grid; grid-template-columns:minmax(280px,.85fr) minmax(0,1.5fr); gap:24px; align-items:start; }
-    .idea-panel { padding:26px; }
-    .idea-panel h3 { font-family:'Cinzel',serif; font-size:1.25rem; margin-bottom:20px; }
-    .idea-form .input-group { margin-bottom:16px; }
-    .idea-form input,.idea-form textarea,.idea-form select,.idea-controls input,.idea-controls select {
-      width:100%; background:rgba(255,255,255,.055); border:1px solid rgba(255,255,255,.13);
-      border-radius:9px; color:#fff; padding:13px 14px; font:inherit; outline:none; transition:.2s;
+    :root {
+      --idea-gold:#d4af37;
     }
-    .idea-form textarea { min-height:155px; resize:vertical; line-height:1.6; }
-    .idea-form input:focus,.idea-form textarea:focus,.idea-form select:focus,.idea-controls input:focus,.idea-controls select:focus { border-color:var(--idea-gold); background:rgba(255,255,255,.08); }
-    .idea-form select option,.idea-controls select option { background:#151515; color:#fff; }
-    .idea-form label { display:block; color:#aaa; font-size:.78rem; margin-bottom:7px; }
-    .two-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-    .idea-actions { display:flex; gap:10px; margin-top:8px; }
-    .idea-btn { border:1px solid rgba(255,255,255,.2); border-radius:8px; padding:12px 16px; cursor:pointer; font:600 .78rem 'Montserrat',sans-serif; letter-spacing:.5px; transition:.2s; }
-    .idea-btn.primary { flex:1; background:#fff; color:#000; border-color:#fff; }
-    .idea-btn.primary:hover { background:var(--idea-gold); border-color:var(--idea-gold); }
-    .idea-btn.secondary { color:#ddd; background:transparent; }
-    .idea-btn.secondary:hover { border-color:var(--idea-gold); color:var(--idea-gold); }
-    .idea-notice { color:#858585; font-size:.72rem; line-height:1.6; margin-top:15px; }
-    .idea-notice strong { color:#c8c8c8; }
-    .idea-toolbar { display:flex; justify-content:space-between; align-items:center; gap:14px; margin-bottom:14px; flex-wrap:wrap; }
-    .idea-toolbar h3 { margin:0; }
-    .idea-controls { display:grid; grid-template-columns:minmax(170px,1fr) 165px 145px; gap:9px; margin:18px 0; }
-    .idea-list { display:grid; gap:12px; }
-    .idea-card { padding:19px 20px; border:1px solid rgba(255,255,255,.1); border-radius:14px; background:rgba(8,8,8,.64); transition:.25s; }
-    .idea-card:hover { border-color:rgba(212,175,55,.4); transform:translateY(-2px); }
-    .idea-card.is-pinned { border-color:rgba(212,175,55,.48); }
-    .idea-card.is-done { opacity:.67; }
-    .idea-card.is-done h4 { text-decoration:line-through; text-decoration-color:#777; }
-    .idea-card-top { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:10px; }
-    .idea-card h4 { font-size:1rem; line-height:1.45; color:#fff; overflow-wrap:anywhere; }
-    .idea-card p { color:#bcbcbc; font-size:.87rem; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; margin:8px 0 14px; }
-    .idea-meta { display:flex; gap:8px; flex-wrap:wrap; align-items:center; color:#888; font-size:.69rem; }
-    .idea-tag { border:1px solid rgba(255,255,255,.13); border-radius:30px; padding:5px 9px; color:#ccc; }
-    .idea-tag.gold { border-color:rgba(212,175,55,.45); color:var(--idea-gold); }
-    .idea-card-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:14px; }
-    .idea-card-actions button { background:transparent; border:1px solid rgba(255,255,255,.13); color:#aaa; padding:7px 10px; border-radius:7px; cursor:pointer; font:.7rem 'Montserrat',sans-serif; }
-    .idea-card-actions button:hover { color:#fff; border-color:#aaa; }
-    .idea-card-actions button.delete:hover { color:#ff7777; border-color:#ff7777; }
-    .idea-card-actions button.done:hover { color:var(--idea-gold); border-color:var(--idea-gold); }
-    .idea-empty { text-align:center; padding:45px 20px; border:1px dashed rgba(255,255,255,.15); border-radius:14px; color:#888; line-height:1.8; }
-    .idea-empty strong { display:block; color:#ddd; font-family:'Cinzel',serif; font-size:1.1rem; margin-bottom:7px; }
-    .idea-footer { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:18px; color:#777; font-size:.7rem; }
-    .status-progress { color:#8ec8ff; } .status-done { color:var(--idea-gold); }
-    .idea-toast { position:fixed; bottom:22px; left:50%; transform:translate(-50%,20px); opacity:0; pointer-events:none; background:#eee; color:#080808; padding:12px 18px; border-radius:9px; z-index:9999; font-size:.8rem; transition:.25s; box-shadow:0 10px 35px #000; }
-    .idea-toast.show { opacity:1; transform:translate(-50%,0); }
-    @media(max-width:950px) { .idea-layout { grid-template-columns:1fr; } }
+
+    .ideas-intro {
+      text-align:center;
+      margin:12px 0 30px;
+    }
+
+    .ideas-intro .eyebrow {
+      color:var(--idea-gold);
+      font-size:.72rem;
+      letter-spacing:4px;
+      text-transform:uppercase;
+      margin-bottom:12px;
+    }
+
+    .ideas-intro h2 {
+      font-family:'Cinzel',serif;
+      font-size:clamp(2rem,4vw,3rem);
+      margin-bottom:12px;
+    }
+
+    .ideas-intro p {
+      color:#aaa;
+      line-height:1.7;
+      max-width:680px;
+      margin:auto;
+    }
+
+    .idea-stats {
+      display:grid;
+      grid-template-columns:repeat(4,1fr);
+      gap:15px;
+      margin:28px 0;
+    }
+
+    .idea-stat {
+      padding:20px;
+      text-align:center;
+    }
+
+    .idea-stat strong {
+      display:block;
+      font-family:'Cinzel',serif;
+      font-size:2rem;
+      margin-bottom:5px;
+    }
+
+    .idea-stat span {
+      font-size:.72rem;
+      color:#999;
+      letter-spacing:1.5px;
+      text-transform:uppercase;
+    }
+
+    .idea-layout {
+      display:grid;
+      grid-template-columns:minmax(280px,.85fr) minmax(0,1.5fr);
+      gap:24px;
+      align-items:start;
+    }
+
+    .idea-panel {
+      padding:26px;
+    }
+
+    .idea-panel h3 {
+      font-family:'Cinzel',serif;
+      font-size:1.25rem;
+      margin-bottom:20px;
+    }
+
+    .idea-form .input-group {
+      margin-bottom:16px;
+    }
+
+    .idea-form input,
+    .idea-form textarea,
+    .idea-form select,
+    .idea-controls input,
+    .idea-controls select {
+      width:100%;
+      background:rgba(255,255,255,.055);
+      border:1px solid rgba(255,255,255,.13);
+      border-radius:9px;
+      color:#fff;
+      padding:13px 14px;
+      font:inherit;
+      outline:none;
+      transition:.2s;
+    }
+
+    .idea-form textarea {
+      min-height:155px;
+      resize:vertical;
+      line-height:1.6;
+    }
+
+    .idea-form input:focus,
+    .idea-form textarea:focus,
+    .idea-form select:focus,
+    .idea-controls input:focus,
+    .idea-controls select:focus {
+      border-color:var(--idea-gold);
+      background:rgba(255,255,255,.08);
+    }
+
+    .idea-form select option,
+    .idea-controls select option {
+      background:#151515;
+      color:#fff;
+    }
+
+    .idea-form label {
+      display:block;
+      color:#aaa;
+      font-size:.78rem;
+      margin-bottom:7px;
+    }
+
+    .two-fields {
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:12px;
+    }
+
+    .idea-actions {
+      display:flex;
+      gap:10px;
+      margin-top:8px;
+    }
+
+    .idea-btn {
+      border:1px solid rgba(255,255,255,.2);
+      border-radius:8px;
+      padding:12px 16px;
+      cursor:pointer;
+      font:600 .78rem 'Montserrat',sans-serif;
+      letter-spacing:.5px;
+      transition:.2s;
+    }
+
+    .idea-btn.primary {
+      flex:1;
+      background:#fff;
+      color:#000;
+      border-color:#fff;
+    }
+
+    .idea-btn.primary:hover {
+      background:var(--idea-gold);
+      border-color:var(--idea-gold);
+    }
+
+    .idea-btn.secondary {
+      color:#ddd;
+      background:transparent;
+    }
+
+    .idea-btn.secondary:hover {
+      border-color:var(--idea-gold);
+      color:var(--idea-gold);
+    }
+
+    .idea-notice {
+      color:#858585;
+      font-size:.72rem;
+      line-height:1.6;
+      margin-top:15px;
+    }
+
+    .idea-notice strong {
+      color:#c8c8c8;
+    }
+
+    .idea-toolbar {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:14px;
+      margin-bottom:14px;
+      flex-wrap:wrap;
+    }
+
+    .idea-toolbar h3 {
+      margin:0;
+    }
+
+    .idea-controls {
+      display:grid;
+      grid-template-columns:minmax(170px,1fr) 165px 145px;
+      gap:9px;
+      margin:18px 0;
+    }
+
+    .idea-list {
+      display:grid;
+      gap:12px;
+    }
+
+    .idea-card {
+      padding:19px 20px;
+      border:1px solid rgba(255,255,255,.1);
+      border-radius:14px;
+      background:rgba(8,8,8,.64);
+      transition:.25s;
+    }
+
+    .idea-card:hover {
+      border-color:rgba(212,175,55,.4);
+      transform:translateY(-2px);
+    }
+
+    .idea-card.is-pinned {
+      border-color:rgba(212,175,55,.48);
+    }
+
+    .idea-card.is-done {
+      opacity:.67;
+    }
+
+    .idea-card.is-done h4 {
+      text-decoration:line-through;
+      text-decoration-color:#777;
+    }
+
+    .idea-card-top {
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      align-items:flex-start;
+      margin-bottom:10px;
+    }
+
+    .idea-card h4 {
+      font-size:1rem;
+      line-height:1.45;
+      color:#fff;
+      overflow-wrap:anywhere;
+    }
+
+    .idea-card p {
+      color:#bcbcbc;
+      font-size:.87rem;
+      line-height:1.7;
+      white-space:pre-wrap;
+      overflow-wrap:anywhere;
+      margin:8px 0 14px;
+    }
+
+    .idea-meta {
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      align-items:center;
+      color:#888;
+      font-size:.69rem;
+    }
+
+    .idea-tag {
+      border:1px solid rgba(255,255,255,.13);
+      border-radius:30px;
+      padding:5px 9px;
+      color:#ccc;
+    }
+
+    .idea-tag.gold {
+      border-color:rgba(212,175,55,.45);
+      color:var(--idea-gold);
+    }
+
+    .idea-card-actions {
+      display:flex;
+      flex-wrap:wrap;
+      gap:7px;
+      margin-top:14px;
+    }
+
+    .idea-card-actions button {
+      background:transparent;
+      border:1px solid rgba(255,255,255,.13);
+      color:#aaa;
+      padding:7px 10px;
+      border-radius:7px;
+      cursor:pointer;
+      font:.7rem 'Montserrat',sans-serif;
+    }
+
+    .idea-card-actions button:hover {
+      color:#fff;
+      border-color:#aaa;
+    }
+
+    .idea-card-actions button.delete:hover {
+      color:#ff7777;
+      border-color:#ff7777;
+    }
+
+    .idea-card-actions button.done:hover {
+      color:var(--idea-gold);
+      border-color:var(--idea-gold);
+    }
+
+    .idea-empty {
+      text-align:center;
+      padding:45px 20px;
+      border:1px dashed rgba(255,255,255,.15);
+      border-radius:14px;
+      color:#888;
+      line-height:1.8;
+    }
+
+    .idea-empty strong {
+      display:block;
+      color:#ddd;
+      font-family:'Cinzel',serif;
+      font-size:1.1rem;
+      margin-bottom:7px;
+    }
+
+    .idea-footer {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      flex-wrap:wrap;
+      gap:10px;
+      margin-top:18px;
+      color:#777;
+      font-size:.7rem;
+    }
+
+    .status-progress {
+      color:#8ec8ff;
+    }
+
+    .status-done {
+      color:var(--idea-gold);
+    }
+
+    .idea-toast {
+      position:fixed;
+      bottom:22px;
+      left:50%;
+      transform:translate(-50%,20px);
+      opacity:0;
+      pointer-events:none;
+      background:#eee;
+      color:#080808;
+      padding:12px 18px;
+      border-radius:9px;
+      z-index:9999;
+      font-size:.8rem;
+      transition:.25s;
+      box-shadow:0 10px 35px #000;
+    }
+
+    .idea-toast.show {
+      opacity:1;
+      transform:translate(-50%,0);
+    }
+
+    @media(max-width:950px) {
+      .idea-layout {
+        grid-template-columns:1fr;
+      }
+    }
+
     @media(max-width:650px) {
-      .idea-stats { grid-template-columns:repeat(2,1fr); gap:9px; }
-      .idea-stat { padding:15px 8px; } .idea-stat strong { font-size:1.6rem; }
-      .idea-controls { grid-template-columns:1fr 1fr; } .idea-controls input { grid-column:1/-1; }
-      .two-fields { grid-template-columns:1fr; }
-      .idea-panel { padding:18px; } .idea-actions { flex-direction:column; }
-      .idea-toolbar { align-items:flex-start; }
+      .idea-stats {
+        grid-template-columns:repeat(2,1fr);
+        gap:9px;
+      }
+
+      .idea-stat {
+        padding:15px 8px;
+      }
+
+      .idea-stat strong {
+        font-size:1.6rem;
+      }
+
+      .idea-controls {
+        grid-template-columns:1fr 1fr;
+      }
+
+      .idea-controls input {
+        grid-column:1/-1;
+      }
+
+      .two-fields {
+        grid-template-columns:1fr;
+      }
+
+      .idea-panel {
+        padding:18px;
+      }
+
+      .idea-actions {
+        flex-direction:column;
+      }
+
+      .idea-toolbar {
+        align-items:flex-start;
+      }
     }
   </style>
 </head>
+
 <body>
+
   <div class="background-image"></div>
+
   <header>
-    <div class="logo"><h1>Dr. Sina Azadipour</h1><p>Herzchirurg | Managing Director</p></div>
+    <div class="logo">
+      <h1>Dr. Sina Azadipour</h1>
+      <p>Herzchirurg | Managing Director</p>
+    </div>
+
     <nav class="glass-nav">
       <a href="index.html">Dashboard</a>
       <a href="schedule.html">Wochenplan</a>
@@ -88,135 +445,1166 @@
   </header>
 
   <main>
+
     <section class="ideas-intro">
       <div class="eyebrow">Persönlicher Gedankenraum</div>
+
       <h2>Gedanken & Ideen</h2>
-      <p>Jede Idee verdient einen Platz. Halten Sie spontane Gedanken fest und entscheiden Sie später, was daraus werden soll.</p>
+
+      <p>
+        Jede Idee verdient einen Platz. Halten Sie spontane Gedanken fest
+        und entscheiden Sie später, was daraus werden soll.
+      </p>
     </section>
 
     <section class="idea-stats">
-      <div class="idea-stat glass-panel"><strong id="statTotal">0</strong><span>Alle Einträge</span></div>
-      <div class="idea-stat glass-panel"><strong id="statOpen">0</strong><span>Offen</span></div>
-      <div class="idea-stat glass-panel"><strong id="statPinned">0</strong><span>Markiert</span></div>
-      <div class="idea-stat glass-panel"><strong id="statDone">0</strong><span>Erledigt</span></div>
+
+      <div class="idea-stat glass-panel">
+        <strong id="statTotal">0</strong>
+        <span>Alle Einträge</span>
+      </div>
+
+      <div class="idea-stat glass-panel">
+        <strong id="statOpen">0</strong>
+        <span>Offen</span>
+      </div>
+
+      <div class="idea-stat glass-panel">
+        <strong id="statPinned">0</strong>
+        <span>Markiert</span>
+      </div>
+
+      <div class="idea-stat glass-panel">
+        <strong id="statDone">0</strong>
+        <span>Erledigt</span>
+      </div>
+
     </section>
 
     <section class="idea-layout">
+
+      <!-- NEW IDEA FORM -->
       <div class="idea-panel glass-panel">
+
         <h3 id="formHeading">Neue Idee festhalten</h3>
+
         <form class="idea-form" id="ideaForm">
+
           <input type="hidden" id="ideaId">
-          <div class="input-group"><label for="ideaTitle">Titel (optional)</label><input id="ideaTitle" maxlength="120" placeholder="Worum geht es?"></div>
-          <div class="input-group"><label for="ideaBody">Ihre Idee / Ihr Gedanke *</label><textarea id="ideaBody" required maxlength="10000" placeholder="Schreiben Sie einfach auf, was Ihnen gerade einfällt …"></textarea></div>
-          <div class="two-fields">
-            <div class="input-group"><label for="ideaCategory">Bereich</label><select id="ideaCategory">
-              <option value="business">Geschäft & Azadipour</option><option value="smart-hospital">SA Smart Hospital</option><option value="medical">Medizin & Karriere</option><option value="learning">Lernen & Sprachen</option><option value="personal">Privat</option><option value="other">Sonstiges</option>
-            </select></div>
-            <div class="input-group"><label for="ideaPriority">Priorität</label><select id="ideaPriority"><option value="normal">Normal</option><option value="high">Wichtig</option><option value="urgent">Sehr wichtig</option></select></div>
+
+          <div class="input-group">
+            <label for="ideaTitle">Titel (optional)</label>
+            <input
+              id="ideaTitle"
+              maxlength="120"
+              placeholder="Worum geht es?"
+            >
           </div>
-          <div class="two-fields">
-            <div class="input-group"><label for="ideaStatus">Status</label><select id="ideaStatus"><option value="open">Noch offen</option><option value="progress">In Bearbeitung</option><option value="done">Erledigt</option></select></div>
-            <div class="input-group"><label for="ideaDue">Erinnerungsdatum (optional)</label><input type="date" id="ideaDue"></div>
+
+          <div class="input-group">
+            <label for="ideaBody">Ihre Idee / Ihr Gedanke *</label>
+            <textarea
+              id="ideaBody"
+              required
+              maxlength="10000"
+              placeholder="Schreiben Sie einfach auf, was Ihnen gerade einfällt …"
+            ></textarea>
           </div>
-          <div class="idea-actions"><button type="submit" class="idea-btn primary" id="saveIdeaBtn">Idee speichern</button><button type="button" class="idea-btn secondary" id="cancelEditBtn" hidden>Abbrechen</button></div>
+
+          <div class="two-fields">
+
+            <div class="input-group">
+              <label for="ideaCategory">Bereich</label>
+
+              <select id="ideaCategory">
+                <option value="business">Geschäft & Azadipour</option>
+                <option value="smart-hospital">SA Smart Hospital</option>
+                <option value="medical">Medizin & Karriere</option>
+                <option value="learning">Lernen & Sprachen</option>
+                <option value="personal">Privat</option>
+                <option value="other">Sonstiges</option>
+              </select>
+            </div>
+
+            <div class="input-group">
+              <label for="ideaPriority">Priorität</label>
+
+              <select id="ideaPriority">
+                <option value="normal">Normal</option>
+                <option value="high">Wichtig</option>
+                <option value="urgent">Sehr wichtig</option>
+              </select>
+            </div>
+
+          </div>
+
+          <div class="two-fields">
+
+            <div class="input-group">
+              <label for="ideaStatus">Status</label>
+
+              <select id="ideaStatus">
+                <option value="open">Noch offen</option>
+                <option value="progress">In Bearbeitung</option>
+                <option value="done">Erledigt</option>
+              </select>
+            </div>
+
+            <div class="input-group">
+              <label for="ideaDue">Erinnerungsdatum (optional)</label>
+              <input type="date" id="ideaDue">
+            </div>
+
+          </div>
+
+          <div class="idea-actions">
+
+            <button
+              type="submit"
+              class="idea-btn primary"
+              id="saveIdeaBtn"
+            >
+              Idee speichern
+            </button>
+
+            <button
+              type="button"
+              class="idea-btn secondary"
+              id="cancelEditBtn"
+              hidden
+            >
+              Abbrechen
+            </button>
+
+          </div>
+
         </form>
-        <p class="idea-notice"><strong>Automatische lokale Speicherung.</strong> Ihre Einträge bleiben in diesem Browser auf diesem Gerät. Nutzen Sie regelmäßig den JSON-Export als Sicherung. Diese Seite ist nicht für Passwörter oder besonders sensible Informationen gedacht.</p>
+
+        <p class="idea-notice">
+          <strong>Automatische Speicherung.</strong>
+          Bei aktiver Cloud-Anmeldung werden Ihre Einträge
+          mit Ihren anderen Geräten synchronisiert.
+          Nutzen Sie zusätzlich regelmäßig den JSON-Export als Sicherung.
+          Diese Seite ist nicht für Passwörter oder besonders sensible
+          Informationen gedacht.
+        </p>
+
       </div>
 
+      <!-- IDEAS ARCHIVE -->
       <div class="idea-panel glass-panel">
-        <div class="idea-toolbar"><h3>Mein Ideenarchiv</h3><div class="idea-actions" style="margin:0"><button class="idea-btn secondary" type="button" id="exportBtn">Export JSON</button><button class="idea-btn secondary" type="button" id="importBtn">Import JSON</button><input type="file" id="importFile" accept="application/json,.json" hidden></div></div>
-        <div class="idea-controls">
-          <input type="search" id="searchIdeas" placeholder="Ideen durchsuchen …" aria-label="Ideen durchsuchen">
-          <select id="filterCategory" aria-label="Nach Bereich filtern"><option value="all">Alle Bereiche</option><option value="business">Geschäft & Azadipour</option><option value="smart-hospital">SA Smart Hospital</option><option value="medical">Medizin & Karriere</option><option value="learning">Lernen & Sprachen</option><option value="personal">Privat</option><option value="other">Sonstiges</option></select>
-          <select id="filterStatus" aria-label="Nach Status filtern"><option value="all">Alle Status</option><option value="open">Noch offen</option><option value="progress">In Bearbeitung</option><option value="done">Erledigt</option><option value="pinned">Markiert</option></select>
+
+        <div class="idea-toolbar">
+
+          <h3>Mein Ideenarchiv</h3>
+
+          <div class="idea-actions" style="margin:0">
+
+            <button
+              class="idea-btn secondary"
+              type="button"
+              id="exportBtn"
+            >
+              Export JSON
+            </button>
+
+            <button
+              class="idea-btn secondary"
+              type="button"
+              id="importBtn"
+            >
+              Import JSON
+            </button>
+
+            <input
+              type="file"
+              id="importFile"
+              accept="application/json,.json"
+              hidden
+            >
+
+          </div>
+
         </div>
-        <div id="ideaList" class="idea-list" aria-live="polite"></div>
-        <div class="idea-footer"><span id="resultsCount">0 Einträge</span><span id="storageStatus">Speicherung auf diesem Gerät</span></div>
+
+        <div class="idea-controls">
+
+          <input
+            type="search"
+            id="searchIdeas"
+            placeholder="Ideen durchsuchen …"
+            aria-label="Ideen durchsuchen"
+          >
+
+          <select
+            id="filterCategory"
+            aria-label="Nach Bereich filtern"
+          >
+            <option value="all">Alle Bereiche</option>
+            <option value="business">Geschäft & Azadipour</option>
+            <option value="smart-hospital">SA Smart Hospital</option>
+            <option value="medical">Medizin & Karriere</option>
+            <option value="learning">Lernen & Sprachen</option>
+            <option value="personal">Privat</option>
+            <option value="other">Sonstiges</option>
+          </select>
+
+          <select
+            id="filterStatus"
+            aria-label="Nach Status filtern"
+          >
+            <option value="all">Alle Status</option>
+            <option value="open">Noch offen</option>
+            <option value="progress">In Bearbeitung</option>
+            <option value="done">Erledigt</option>
+            <option value="pinned">Markiert</option>
+          </select>
+
+        </div>
+
+        <div
+          id="ideaList"
+          class="idea-list"
+          aria-live="polite"
+        ></div>
+
+        <div class="idea-footer">
+          <span id="resultsCount">0 Einträge</span>
+          <span id="storageStatus">Speicherstatus wird geladen ...</span>
+        </div>
+
       </div>
+
     </section>
+
   </main>
-  <div class="idea-toast" id="ideaToast" role="status"></div>
+
+  <div
+    class="idea-toast"
+    id="ideaToast"
+    role="status"
+  ></div>
 
   <script>
-    (() => {
-      'use strict';
-      const KEY = 'azadipour_ideas_v1';
+    (async () => {
+
+      "use strict";
+
+      /* =====================================================
+         WAIT FOR PAGE AND CLOUD SYNCHRONIZATION
+         ===================================================== */
+
+      if (document.readyState === "loading") {
+        await new Promise(resolve => {
+          document.addEventListener(
+            "DOMContentLoaded",
+            resolve,
+            { once: true }
+          );
+        });
+      }
+
+      let cloudState = {
+        connected: false
+      };
+
+      try {
+
+        if (window.azadipourCloudReady) {
+          cloudState = await window.azadipourCloudReady;
+        }
+
+      } catch (error) {
+
+        console.error(
+          "[Azadipour Ideas] Cloud initialization error:",
+          error
+        );
+
+      }
+
+      /* =====================================================
+         CONFIGURATION
+         ===================================================== */
+
+      const KEY = "azadipour_ideas_v1";
+
       const $ = id => document.getElementById(id);
-      const form = $('ideaForm'), list = $('ideaList');
-      let ideas = loadIdeas(), toastTimer;
-      const categories = { business:'Geschäft & Azadipour', 'smart-hospital':'SA Smart Hospital', medical:'Medizin & Karriere', learning:'Lernen & Sprachen', personal:'Privat', other:'Sonstiges' };
-      const statuses = { open:'Noch offen', progress:'In Bearbeitung', done:'Erledigt' };
-      const priorities = { normal:'Normal', high:'Wichtig', urgent:'Sehr wichtig' };
+
+      const form = $("ideaForm");
+      const list = $("ideaList");
+
+      let ideas = loadIdeas();
+      let toastTimer;
+
+      const categories = {
+        business: "Geschäft & Azadipour",
+        "smart-hospital": "SA Smart Hospital",
+        medical: "Medizin & Karriere",
+        learning: "Lernen & Sprachen",
+        personal: "Privat",
+        other: "Sonstiges"
+      };
+
+      const statuses = {
+        open: "Noch offen",
+        progress: "In Bearbeitung",
+        done: "Erledigt"
+      };
+
+      const priorities = {
+        normal: "Normal",
+        high: "Wichtig",
+        urgent: "Sehr wichtig"
+      };
+
+      /* =====================================================
+         STORAGE
+         ===================================================== */
+
       function loadIdeas() {
-        try { const data = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(data) ? data.filter(x => x && typeof x.body === 'string') : []; }
-        catch (e) { console.error('Ideas load error:', e); return []; }
-      }
-      function save() {
-        try { localStorage.setItem(KEY, JSON.stringify(ideas)); $('storageStatus').textContent = 'Zuletzt gespeichert: ' + new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); return true; }
-        catch (e) { toast('Speicher nicht verfügbar. Bitte exportieren Sie Ihre Daten.'); return false; }
-      }
-      function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-      function toast(message) { const el=$('ideaToast'); el.textContent=message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),2400); }
-      function dateLabel(value) { if (!value) return ''; const d=new Date(value); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('de-DE',{day:'2-digit',month:'short',year:'numeric'}); }
-      function render() {
-        $('statTotal').textContent=ideas.length;
-        $('statOpen').textContent=ideas.filter(x=>x.status==='open'||x.status==='progress').length;
-        $('statPinned').textContent=ideas.filter(x=>x.pinned).length;
-        $('statDone').textContent=ideas.filter(x=>x.status==='done').length;
-        const q=$('searchIdeas').value.trim().toLocaleLowerCase('de'), cat=$('filterCategory').value, st=$('filterStatus').value;
-        const filtered=ideas.filter(x=>{
-          const hay=(x.title+' '+x.body+' '+(x.category||'')).toLocaleLowerCase('de');
-          return (!q||hay.includes(q)) && (cat==='all'||x.category===cat) && (st==='all'||(st==='pinned'?x.pinned:x.status===st));
-        }).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||(b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt));
-        $('resultsCount').textContent=filtered.length+(filtered.length===1?' Eintrag':' Einträge');
-        if (!filtered.length) { list.innerHTML='<div class="idea-empty"><strong>'+(ideas.length?'Keine passenden Einträge':'Ihr Ideenarchiv ist noch leer')+'</strong>'+(ideas.length?'Ändern Sie die Suche oder die Filter.':'Schreiben Sie links Ihre erste Idee auf. Sie muss noch nicht perfekt formuliert sein.')+'</div>'; return; }
-        list.innerHTML=filtered.map(x=>{
-          const due=x.due?'<span class="idea-tag">Termin: '+esc(dateLabel(x.due))+'</span>':'';
-          const pr=x.priority&&x.priority!=='normal'?'<span class="idea-tag gold">'+esc(priorities[x.priority]||'Wichtig')+'</span>':'';
-          const sc=x.status==='done'?'status-done':x.status==='progress'?'status-progress':'';
-          return '<article class="idea-card '+(x.pinned?'is-pinned ':'')+(x.status==='done'?'is-done':'')+'"><div class="idea-card-top"><h4>'+esc(x.title||'Gedanke ohne Titel')+'</h4><span class="idea-meta">'+(x.pinned?'★ Markiert':'')+'</span></div><p>'+esc(x.body)+'</p><div class="idea-meta"><span class="idea-tag">'+esc(categories[x.category]||categories.other)+'</span><span class="idea-tag '+sc+'">'+esc(statuses[x.status]||statuses.open)+'</span>'+pr+due+'<span>Erstellt: '+esc(dateLabel(x.createdAt))+'</span></div><div class="idea-card-actions"><button type="button" data-action="pin" data-id="'+esc(x.id)+'">'+(x.pinned?'★ Markierung lösen':'☆ Markieren')+'</button><button type="button" data-action="edit" data-id="'+esc(x.id)+'">Bearbeiten</button><button type="button" class="done" data-action="status" data-id="'+esc(x.id)+'">'+(x.status==='done'?'Wieder öffnen':'Als erledigt markieren')+'</button><button type="button" class="delete" data-action="delete" data-id="'+esc(x.id)+'">Löschen</button></div></article>';
-        }).join('');
-      }
-      function resetForm() { form.reset(); $('ideaId').value=''; $('formHeading').textContent='Neue Idee festhalten'; $('saveIdeaBtn').textContent='Idee speichern'; $('cancelEditBtn').hidden=true; $('ideaCategory').value='business'; $('ideaPriority').value='normal'; $('ideaStatus').value='open'; }
-      function edit(id) {
-        const x=ideas.find(i=>i.id===id); if(!x)return;
-        $('ideaId').value=x.id; $('ideaTitle').value=x.title||''; $('ideaBody').value=x.body||''; $('ideaCategory').value=x.category||'other'; $('ideaPriority').value=x.priority||'normal'; $('ideaStatus').value=x.status||'open'; $('ideaDue').value=x.due||'';
-        $('formHeading').textContent='Idee bearbeiten'; $('saveIdeaBtn').textContent='Änderungen speichern'; $('cancelEditBtn').hidden=false; $('ideaTitle').focus(); window.scrollTo({top:0,behavior:'smooth'});
-      }
-      form.addEventListener('submit',e=>{
-        e.preventDefault(); const body=$('ideaBody').value.trim(); if(!body){toast('Bitte schreiben Sie zuerst Ihre Idee auf.');$('ideaBody').focus();return;}
-        const id=$('ideaId').value, old=ideas.find(x=>x.id===id), now=Date.now();
-        const item={id:id||(crypto.randomUUID?crypto.randomUUID():'idea-'+now),title:$('ideaTitle').value.trim(),body,category:$('ideaCategory').value,priority:$('ideaPriority').value,status:$('ideaStatus').value,due:$('ideaDue').value,createdAt:old?old.createdAt:now,updatedAt:now,pinned:old?Boolean(old.pinned):false};
-        if(old) ideas=ideas.map(x=>x.id===id?item:x); else ideas.push(item);
-        save();resetForm();render();toast(old?'Änderungen gespeichert.':'Idee gespeichert.');
-      });
-      $('cancelEditBtn').addEventListener('click',resetForm);
-      $('searchIdeas').addEventListener('input',render); $('filterCategory').addEventListener('change',render); $('filterStatus').addEventListener('change',render);
-      list.addEventListener('click',e=>{
-        const b=e.target.closest('button[data-action]'); if(!b)return; const x=ideas.find(i=>i.id===b.dataset.id); if(!x)return;
-        if(b.dataset.action==='edit'){edit(x.id);return;}
-        if(b.dataset.action==='delete'){if(!confirm('Diesen Eintrag wirklich löschen?'))return;ideas=ideas.filter(i=>i.id!==x.id);if($('ideaId').value===x.id)resetForm();save();render();toast('Eintrag gelöscht.');}
-        if(b.dataset.action==='pin'){x.pinned=!x.pinned;x.updatedAt=Date.now();save();render();toast(x.pinned?'Idee markiert.':'Markierung entfernt.');}
-        if(b.dataset.action==='status'){x.status=x.status==='done'?'open':'done';x.updatedAt=Date.now();save();render();toast(x.status==='done'?'Als erledigt markiert.':'Wieder geöffnet.');}
-      });
-      $('exportBtn').addEventListener('click',()=>{
-        const blob=new Blob([JSON.stringify({app:'Azadipour Ideas',version:1,exportedAt:new Date().toISOString(),ideas},null,2)],{type:'application/json'});
-        const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='azadipour-ideen-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);toast('Backup wurde erstellt.');
-      });
-      $('importBtn').addEventListener('click',()=>$('importFile').click());
-      $('importFile').addEventListener('change',async e=>{
-        const file=e.target.files&&e.target.files[0];if(!file)return;
+
         try {
-          const parsed=JSON.parse(await file.text()),incoming=Array.isArray(parsed)?parsed:parsed.ideas;
-          if(!Array.isArray(incoming)||!incoming.every(x=>x&&typeof x.body==='string'))throw new Error('Invalid file');
-          if(!confirm(incoming.length+' Einträge importieren? Vorhandene Einträge bleiben erhalten.'))return;
-          const ids=new Set(ideas.map(x=>x.id));
-          const clean=incoming.map((x,i)=>({id:x.id&&!ids.has(x.id)?String(x.id):'import-'+Date.now()+'-'+i,title:String(x.title||'').slice(0,120),body:String(x.body).slice(0,10000),category:categories[x.category]?x.category:'other',priority:priorities[x.priority]?x.priority:'normal',status:statuses[x.status]?x.status:'open',due:/^\d{4}-\d{2}-\d{2}$/.test(x.due||'')?x.due:'',createdAt:Number(x.createdAt)||Date.now(),updatedAt:Date.now(),pinned:Boolean(x.pinned)}));
-          ideas=ideas.concat(clean);save();render();toast(clean.length+' Einträge importiert.');
-        } catch(err){toast('Die Datei konnte nicht gelesen werden.');} finally {e.target.value='';}
+
+          const data = JSON.parse(
+            localStorage.getItem(KEY) || "[]"
+          );
+
+          return Array.isArray(data)
+            ? data.filter(
+                item =>
+                  item &&
+                  typeof item.body === "string"
+              )
+            : [];
+
+        } catch (error) {
+
+          console.error(
+            "[Azadipour Ideas] Load error:",
+            error
+          );
+
+          return [];
+
+        }
+
+      }
+
+      function save() {
+
+        try {
+
+          localStorage.setItem(
+            KEY,
+            JSON.stringify(ideas)
+          );
+
+          const time = new Date().toLocaleTimeString(
+            "de-DE",
+            {
+              hour: "2-digit",
+              minute: "2-digit"
+            }
+          );
+
+          $("storageStatus").textContent =
+            cloudState && cloudState.connected
+              ? "Gespeichert: " + time + " · Cloud-Sync aktiviert"
+              : "Gespeichert: " + time + " · Nur dieses Gerät";
+
+          return true;
+
+        } catch (error) {
+
+          console.error(
+            "[Azadipour Ideas] Save error:",
+            error
+          );
+
+          toast(
+            "Speicher nicht verfügbar. Bitte exportieren Sie Ihre Daten."
+          );
+
+          return false;
+
+        }
+
+      }
+
+      /* =====================================================
+         HELPERS
+         ===================================================== */
+
+      function esc(value) {
+
+        return String(value ?? "").replace(
+          /[&<>"']/g,
+          character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+          })[character]
+        );
+
+      }
+
+      function toast(message) {
+
+        const element = $("ideaToast");
+
+        element.textContent = message;
+        element.classList.add("show");
+
+        clearTimeout(toastTimer);
+
+        toastTimer = setTimeout(
+          () => element.classList.remove("show"),
+          2400
+        );
+
+      }
+
+      function dateLabel(value) {
+
+        if (!value) return "";
+
+        const date = new Date(value);
+
+        return Number.isNaN(date.getTime())
+          ? ""
+          : date.toLocaleDateString(
+              "de-DE",
+              {
+                day: "2-digit",
+                month: "short",
+                year: "numeric"
+              }
+            );
+
+      }
+
+      /* =====================================================
+         RENDER
+         ===================================================== */
+
+      function render() {
+
+        $("statTotal").textContent = ideas.length;
+
+        $("statOpen").textContent = ideas.filter(
+          item =>
+            item.status === "open" ||
+            item.status === "progress"
+        ).length;
+
+        $("statPinned").textContent = ideas.filter(
+          item => item.pinned
+        ).length;
+
+        $("statDone").textContent = ideas.filter(
+          item => item.status === "done"
+        ).length;
+
+        const query = $("searchIdeas")
+          .value
+          .trim()
+          .toLocaleLowerCase("de");
+
+        const category = $("filterCategory").value;
+        const status = $("filterStatus").value;
+
+        const filtered = ideas
+          .filter(item => {
+
+            const searchText = (
+              (item.title || "") +
+              " " +
+              item.body +
+              " " +
+              (item.category || "")
+            ).toLocaleLowerCase("de");
+
+            return (
+              (!query || searchText.includes(query)) &&
+              (
+                category === "all" ||
+                item.category === category
+              ) &&
+              (
+                status === "all" ||
+                (
+                  status === "pinned"
+                    ? item.pinned
+                    : item.status === status
+                )
+              )
+            );
+
+          })
+          .sort(
+            (a, b) =>
+              Number(b.pinned) - Number(a.pinned) ||
+              (b.updatedAt || b.createdAt) -
+              (a.updatedAt || a.createdAt)
+          );
+
+        $("resultsCount").textContent =
+          filtered.length +
+          (
+            filtered.length === 1
+              ? " Eintrag"
+              : " Einträge"
+          );
+
+        if (!filtered.length) {
+
+          list.innerHTML =
+            '<div class="idea-empty">' +
+              "<strong>" +
+                (
+                  ideas.length
+                    ? "Keine passenden Einträge"
+                    : "Ihr Ideenarchiv ist noch leer"
+                ) +
+              "</strong>" +
+              (
+                ideas.length
+                  ? "Ändern Sie die Suche oder die Filter."
+                  : "Schreiben Sie links Ihre erste Idee auf. Sie muss noch nicht perfekt formuliert sein."
+              ) +
+            "</div>";
+
+          return;
+
+        }
+
+        list.innerHTML = filtered.map(item => {
+
+          const due = item.due
+            ? '<span class="idea-tag">Termin: ' +
+                esc(dateLabel(item.due)) +
+              "</span>"
+            : "";
+
+          const priority =
+            item.priority &&
+            item.priority !== "normal"
+              ? '<span class="idea-tag gold">' +
+                  esc(
+                    priorities[item.priority] || "Wichtig"
+                  ) +
+                "</span>"
+              : "";
+
+          const statusClass =
+            item.status === "done"
+              ? "status-done"
+              : item.status === "progress"
+                ? "status-progress"
+                : "";
+
+          return (
+
+            '<article class="idea-card ' +
+              (item.pinned ? "is-pinned " : "") +
+              (item.status === "done" ? "is-done" : "") +
+            '">' +
+
+              '<div class="idea-card-top">' +
+
+                "<h4>" +
+                  esc(item.title || "Gedanke ohne Titel") +
+                "</h4>" +
+
+                '<span class="idea-meta">' +
+                  (item.pinned ? "★ Markiert" : "") +
+                "</span>" +
+
+              "</div>" +
+
+              "<p>" +
+                esc(item.body) +
+              "</p>" +
+
+              '<div class="idea-meta">' +
+
+                '<span class="idea-tag">' +
+                  esc(
+                    categories[item.category] ||
+                    categories.other
+                  ) +
+                "</span>" +
+
+                '<span class="idea-tag ' +
+                  statusClass +
+                '">' +
+                  esc(
+                    statuses[item.status] ||
+                    statuses.open
+                  ) +
+                "</span>" +
+
+                priority +
+                due +
+
+                "<span>Erstellt: " +
+                  esc(dateLabel(item.createdAt)) +
+                "</span>" +
+
+              "</div>" +
+
+              '<div class="idea-card-actions">' +
+
+                '<button type="button" data-action="pin" data-id="' +
+                  esc(item.id) +
+                '">' +
+                  (
+                    item.pinned
+                      ? "★ Markierung lösen"
+                      : "☆ Markieren"
+                  ) +
+                "</button>" +
+
+                '<button type="button" data-action="edit" data-id="' +
+                  esc(item.id) +
+                '">' +
+                  "Bearbeiten" +
+                "</button>" +
+
+                '<button type="button" class="done" data-action="status" data-id="' +
+                  esc(item.id) +
+                '">' +
+                  (
+                    item.status === "done"
+                      ? "Wieder öffnen"
+                      : "Als erledigt markieren"
+                  ) +
+                "</button>" +
+
+                '<button type="button" class="delete" data-action="delete" data-id="' +
+                  esc(item.id) +
+                '">' +
+                  "Löschen" +
+                "</button>" +
+
+              "</div>" +
+
+            "</article>"
+
+          );
+
+        }).join("");
+
+      }
+
+      /* =====================================================
+         FORM
+         ===================================================== */
+
+      function resetForm() {
+
+        form.reset();
+
+        $("ideaId").value = "";
+
+        $("formHeading").textContent =
+          "Neue Idee festhalten";
+
+        $("saveIdeaBtn").textContent =
+          "Idee speichern";
+
+        $("cancelEditBtn").hidden = true;
+
+        $("ideaCategory").value = "business";
+        $("ideaPriority").value = "normal";
+        $("ideaStatus").value = "open";
+
+      }
+
+      function edit(id) {
+
+        const item = ideas.find(
+          entry => entry.id === id
+        );
+
+        if (!item) return;
+
+        $("ideaId").value = item.id;
+        $("ideaTitle").value = item.title || "";
+        $("ideaBody").value = item.body || "";
+        $("ideaCategory").value = item.category || "other";
+        $("ideaPriority").value = item.priority || "normal";
+        $("ideaStatus").value = item.status || "open";
+        $("ideaDue").value = item.due || "";
+
+        $("formHeading").textContent =
+          "Idee bearbeiten";
+
+        $("saveIdeaBtn").textContent =
+          "Änderungen speichern";
+
+        $("cancelEditBtn").hidden = false;
+
+        $("ideaTitle").focus();
+
+        window.scrollTo({
+          top: 0,
+          behavior: "smooth"
+        });
+
+      }
+
+      /* =====================================================
+         CREATE AND UPDATE
+         ===================================================== */
+
+      form.addEventListener("submit", event => {
+
+        event.preventDefault();
+
+        const body = $("ideaBody").value.trim();
+
+        if (!body) {
+
+          toast(
+            "Bitte schreiben Sie zuerst Ihre Idee auf."
+          );
+
+          $("ideaBody").focus();
+
+          return;
+
+        }
+
+        const id = $("ideaId").value;
+
+        const old = ideas.find(
+          item => item.id === id
+        );
+
+        const now = Date.now();
+
+        const item = {
+
+          id:
+            id ||
+            (
+              crypto.randomUUID
+                ? crypto.randomUUID()
+                : "idea-" + now
+            ),
+
+          title: $("ideaTitle").value.trim(),
+
+          body,
+
+          category: $("ideaCategory").value,
+
+          priority: $("ideaPriority").value,
+
+          status: $("ideaStatus").value,
+
+          due: $("ideaDue").value,
+
+          createdAt: old
+            ? old.createdAt
+            : now,
+
+          updatedAt: now,
+
+          pinned: old
+            ? Boolean(old.pinned)
+            : false
+
+        };
+
+        if (old) {
+
+          ideas = ideas.map(
+            entry =>
+              entry.id === id
+                ? item
+                : entry
+          );
+
+        } else {
+
+          ideas.push(item);
+
+        }
+
+        save();
+
+        resetForm();
+
+        render();
+
+        toast(
+          old
+            ? "Änderungen gespeichert."
+            : "Idee gespeichert."
+        );
+
       });
-      resetForm();render();save();
-    })();
+
+      $("cancelEditBtn").addEventListener(
+        "click",
+        resetForm
+      );
+
+      /* =====================================================
+         SEARCH AND FILTERS
+         ===================================================== */
+
+      $("searchIdeas").addEventListener(
+        "input",
+        render
+      );
+
+      $("filterCategory").addEventListener(
+        "change",
+        render
+      );
+
+      $("filterStatus").addEventListener(
+        "change",
+        render
+      );
+
+      /* =====================================================
+         IDEA ACTIONS
+         ===================================================== */
+
+      list.addEventListener("click", event => {
+
+        const button = event.target.closest(
+          "button[data-action]"
+        );
+
+        if (!button) return;
+
+        const item = ideas.find(
+          entry => entry.id === button.dataset.id
+        );
+
+        if (!item) return;
+
+        const action = button.dataset.action;
+
+        if (action === "edit") {
+
+          edit(item.id);
+
+          return;
+
+        }
+
+        if (action === "delete") {
+
+          if (
+            !confirm(
+              "Diesen Eintrag wirklich löschen?"
+            )
+          ) {
+            return;
+          }
+
+          ideas = ideas.filter(
+            entry => entry.id !== item.id
+          );
+
+          if ($("ideaId").value === item.id) {
+            resetForm();
+          }
+
+          save();
+          render();
+
+          toast("Eintrag gelöscht.");
+
+          return;
+
+        }
+
+        if (action === "pin") {
+
+          item.pinned = !item.pinned;
+          item.updatedAt = Date.now();
+
+          save();
+          render();
+
+          toast(
+            item.pinned
+              ? "Idee markiert."
+              : "Markierung entfernt."
+          );
+
+          return;
+
+        }
+
+        if (action === "status") {
+
+          item.status =
+            item.status === "done"
+              ? "open"
+              : "done";
+
+          item.updatedAt = Date.now();
+
+          save();
+          render();
+
+          toast(
+            item.status === "done"
+              ? "Als erledigt markiert."
+              : "Wieder geöffnet."
+          );
+
+        }
+
+      });
+
+      /* =====================================================
+         EXPORT JSON
+         ===================================================== */
+
+      $("exportBtn").addEventListener(
+        "click",
+        () => {
+
+          const backup = {
+
+            app: "Azadipour Ideas",
+
+            version: 1,
+
+            exportedAt: new Date().toISOString(),
+
+            ideas
+
+          };
+
+          const blob = new Blob(
+            [
+              JSON.stringify(
+                backup,
+                null,
+                2
+              )
+            ],
+            {
+              type: "application/json"
+            }
+          );
+
+          const url = URL.createObjectURL(blob);
+
+          const link = document.createElement("a");
+
+          link.href = url;
+
+          link.download =
+            "azadipour-ideen-backup-" +
+            new Date().toISOString().slice(0, 10) +
+            ".json";
+
+          document.body.appendChild(link);
+
+          link.click();
+
+          link.remove();
+
+          URL.revokeObjectURL(url);
+
+          toast("Backup wurde erstellt.");
+
+        }
+      );
+
+      /* =====================================================
+         IMPORT JSON
+         ===================================================== */
+
+      $("importBtn").addEventListener(
+        "click",
+        () => $("importFile").click()
+      );
+
+      $("importFile").addEventListener(
+        "change",
+        async event => {
+
+          const file =
+            event.target.files &&
+            event.target.files[0];
+
+          if (!file) return;
+
+          try {
+
+            const parsed = JSON.parse(
+              await file.text()
+            );
+
+            const incoming =
+              Array.isArray(parsed)
+                ? parsed
+                : parsed.ideas;
+
+            if (
+              !Array.isArray(incoming) ||
+              !incoming.every(
+                item =>
+                  item &&
+                  typeof item.body === "string"
+              )
+            ) {
+              throw new Error("Invalid file");
+            }
+
+            if (
+              !confirm(
+                incoming.length +
+                " Einträge importieren? Vorhandene Einträge bleiben erhalten."
+              )
+            ) {
+              return;
+            }
+
+            const existingIds = new Set(
+              ideas.map(item => item.id)
+            );
+
+            const clean = incoming.map(
+              (item, index) => ({
+
+                id:
+                  item.id &&
+                  !existingIds.has(item.id)
+                    ? String(item.id)
+                    : "import-" +
+                      Date.now() +
+                      "-" +
+                      index,
+
+                title: String(
+                  item.title || ""
+                ).slice(0, 120),
+
+                body: String(
+                  item.body
+                ).slice(0, 10000),
+
+                category:
+                  categories[item.category]
+                    ? item.category
+                    : "other",
+
+                priority:
+                  priorities[item.priority]
+                    ? item.priority
+                    : "normal",
+
+                status:
+                  statuses[item.status]
+                    ? item.status
+                    : "open",
+
+                due:
+                  /^\d{4}-\d{2}-\d{2}$/.test(
+                    item.due || ""
+                  )
+                    ? item.due
+                    : "",
+
+                createdAt:
+                  Number(item.createdAt) ||
+                  Date.now(),
+
+                updatedAt: Date.now(),
+
+                pinned: Boolean(item.pinned)
+
+              })
+            );
+
+            ideas = ideas.concat(clean);
+
+            save();
+            render();
+
+            toast(
+              clean.length +
+              " Einträge importiert."
+            );
+
+          } catch (error) {
+
+            console.error(
+              "[Azadipour Ideas] Import error:",
+              error
+            );
+
+            toast(
+              "Die Datei konnte nicht gelesen werden."
+            );
+
+          } finally {
+
+            event.target.value = "";
+
+          }
+
+        }
+      );
+
+      /* =====================================================
+         INITIAL PAGE RENDER
+         IMPORTANT: DO NOT SAVE EMPTY DATA HERE.
+         ===================================================== */
+
+      resetForm();
+
+      render();
+
+      $("storageStatus").textContent =
+        cloudState && cloudState.connected
+          ? "Cloud-Synchronisierung aktiviert"
+          : "Lokaler Speicher";
+
+      console.log(
+        "[Azadipour Ideas] Initialized.",
+        {
+          cloudConnected: Boolean(
+            cloudState && cloudState.connected
+          ),
+          ideasCount: ideas.length
+        }
+      );
+
+    })().catch(error => {
+
+      console.error(
+        "[Azadipour Ideas] Fatal initialization error:",
+        error
+      );
+
+      const status = document.getElementById(
+        "storageStatus"
+      );
+
+      if (status) {
+        status.textContent =
+          "Fehler beim Laden der Ideen";
+      }
+
+    });
   </script>
+
 </body>
 </html>
