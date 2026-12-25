@@ -1,16 +1,11 @@
 
 /* ==========================================================
    AZADIPOUR PERSONAL MANAGEMENT
-   SUPABASE CLOUD SYNC ENGINE
-   VERSION 3.0
+   SUPABASE CLOUD SYNCHRONIZATION
    ========================================================== */
 
 (() => {
     "use strict";
-
-    /* --------------------------------------------------------
-       1. CONFIGURATION
-       -------------------------------------------------------- */
 
     const TABLE = "user_app_state";
 
@@ -28,22 +23,28 @@
     const nativeSetItem = Storage.prototype.setItem;
     const nativeRemoveItem = Storage.prototype.removeItem;
 
-    let client = null;
+    let supabaseClient = null;
     let userId = null;
     let syncReady = false;
     let applyingCloud = false;
-
     let statusElement = null;
-    let realtimeChannel = null;
-
     let uploadQueue = new Map();
     let uploadTimer = null;
     let reloadTimer = null;
     let sequence = 0;
+    let flushing = false;
+    let readyResolved = false;
+    let resolveReady;
 
-    /* --------------------------------------------------------
-       2. HELPERS
-       -------------------------------------------------------- */
+    window.azadipourCloudReady = new Promise(resolve => {
+        resolveReady = resolve;
+    });
+
+    function finishReady(result) {
+        if (readyResolved) return;
+        readyResolved = true;
+        resolveReady(result);
+    }
 
     function waitForDOM() {
         if (document.readyState !== "loading") {
@@ -59,11 +60,17 @@
         });
     }
 
-    function parseJSON(value) {
+    function parseJSON(raw) {
         try {
-            return JSON.parse(value);
-        } catch {
-            return null;
+            return {
+                ok: true,
+                value: JSON.parse(raw)
+            };
+        } catch (error) {
+            return {
+                ok: false,
+                value: null
+            };
         }
     }
 
@@ -93,9 +100,9 @@
         return SYNC_KEYS.includes(String(key));
     }
 
-    /* --------------------------------------------------------
-       3. STATUS DISPLAY
-       -------------------------------------------------------- */
+    /* ======================================================
+       STATUS DISPLAY
+       ====================================================== */
 
     function installStatus() {
         if (document.getElementById("az-cloud-sync-status")) {
@@ -109,9 +116,10 @@
         style.textContent = `
             #az-cloud-sync-status {
                 position:fixed;
-                bottom:12px;
                 right:12px;
+                bottom:12px;
                 z-index:9999;
+                max-width:calc(100vw - 24px);
                 padding:9px 14px;
                 border:1px solid #777;
                 border-radius:30px;
@@ -143,17 +151,17 @@
                 justify-content:center;
                 padding:18px;
                 background:rgba(0,0,0,.94);
-                color:white;
+                color:#fff;
                 font-family:Arial,sans-serif;
             }
 
             #az-cloud-login-card {
                 width:min(420px,100%);
+                box-sizing:border-box;
                 padding:26px;
                 background:#111;
                 border:1px solid #d4af37;
                 border-radius:16px;
-                box-sizing:border-box;
             }
 
             #az-cloud-login-card h2 {
@@ -181,7 +189,7 @@
                 border:1px solid #555;
                 border-radius:8px;
                 background:#080808;
-                color:white;
+                color:#fff;
                 font-size:16px;
             }
 
@@ -191,8 +199,8 @@
                 margin-top:15px;
                 border:0;
                 border-radius:8px;
-                background:white;
-                color:black;
+                background:#fff;
+                color:#000;
                 font-weight:bold;
                 cursor:pointer;
             }
@@ -204,6 +212,7 @@
 
             #az-cloud-login-error {
                 color:#ff9999 !important;
+                overflow-wrap:anywhere;
             }
 
             #az-cloud-local-button {
@@ -220,7 +229,7 @@
 
         document.body.appendChild(statusElement);
 
-        setStatus("Cloud: initializing", "working");
+        setStatus("Cloud: starting", "working");
     }
 
     function setStatus(message, kind = "normal") {
@@ -230,9 +239,9 @@
         statusElement.dataset.kind = kind;
     }
 
-    /* --------------------------------------------------------
-       4. LOGIN
-       -------------------------------------------------------- */
+    /* ======================================================
+       LOGIN
+       ====================================================== */
 
     function showLogin() {
         return new Promise(resolve => {
@@ -252,7 +261,9 @@
 
                     <form id="az-cloud-login-form">
 
-                        <label>Email address</label>
+                        <label for="az-cloud-email">
+                            Email address
+                        </label>
 
                         <input
                             id="az-cloud-email"
@@ -262,7 +273,9 @@
                             placeholder="Your email"
                         >
 
-                        <label>Password</label>
+                        <label for="az-cloud-password">
+                            Password
+                        </label>
 
                         <input
                             id="az-cloud-password"
@@ -295,7 +308,7 @@
                         Continue locally
                     </button>
 
-                    <p id="az-cloud-login-error"></p>
+                    <p id="az-cloud-login-error" role="status"></p>
 
                 </section>
             `;
@@ -326,7 +339,7 @@
 
                 try {
                     const { data, error } =
-                        await client.auth.signInWithPassword({
+                        await supabaseClient.auth.signInWithPassword({
                             email: email.value.trim(),
                             password: password.value
                         });
@@ -345,7 +358,8 @@
                 }
             });
 
-            backdrop.querySelector("#az-cloud-reset-button")
+            backdrop
+                .querySelector("#az-cloud-reset-button")
                 .addEventListener("click", async () => {
 
                     if (!email.value.trim()) {
@@ -356,12 +370,11 @@
 
                     try {
                         const { error } =
-                            await client.auth.resetPasswordForEmail(
+                            await supabaseClient.auth.resetPasswordForEmail(
                                 email.value.trim(),
                                 {
                                     redirectTo:
-                                        window.location.origin +
-                                        window.location.pathname
+                                        window.location.href.split("#")[0]
                                 }
                             );
 
@@ -371,11 +384,14 @@
                             "Password reset email sent.";
 
                     } catch (error) {
-                        errorBox.textContent = error.message;
+                        errorBox.textContent =
+                            error.message ||
+                            "Could not send reset email.";
                     }
                 });
 
-            backdrop.querySelector("#az-cloud-local-button")
+            backdrop
+                .querySelector("#az-cloud-local-button")
                 .addEventListener("click", () => {
                     backdrop.remove();
                     resolve(null);
@@ -383,9 +399,9 @@
         });
     }
 
-    /* --------------------------------------------------------
-       5. PENDING LOCAL CHANGES
-       -------------------------------------------------------- */
+    /* ======================================================
+       PENDING LOCAL CHANGES
+       ====================================================== */
 
     function readPending() {
         const raw = localStorage.getItem(PENDING_KEY);
@@ -394,9 +410,11 @@
 
         const parsed = parseJSON(raw);
 
-        return parsed && typeof parsed === "object"
-            ? parsed
-            : {};
+        return parsed.ok &&
+            parsed.value &&
+            typeof parsed.value === "object"
+                ? parsed.value
+                : {};
     }
 
     function writePending(pending) {
@@ -423,9 +441,9 @@
         writePending(pending);
     }
 
-    /* --------------------------------------------------------
-       6. DATABASE UPLOAD
-       -------------------------------------------------------- */
+    /* ======================================================
+       DATABASE UPLOAD
+       ====================================================== */
 
     async function uploadKey(key) {
         if (!userId || !isSyncKey(key)) return;
@@ -433,7 +451,7 @@
         const raw = localStorage.getItem(key);
 
         if (raw === null) {
-            const { error } = await client
+            const { error } = await supabaseClient
                 .from(TABLE)
                 .delete()
                 .eq("user_id", userId)
@@ -444,21 +462,19 @@
             return;
         }
 
-        const payload = parseJSON(raw);
+        const parsed = parseJSON(raw);
 
-        if (payload === null) {
-            throw new Error(
-                "Invalid JSON data in " + key
-            );
+        if (!parsed.ok) {
+            throw new Error("Invalid JSON data in " + key);
         }
 
-        const { error } = await client
+        const { error } = await supabaseClient
             .from(TABLE)
             .upsert(
                 {
                     user_id: userId,
                     storage_key: key,
-                    payload: payload,
+                    payload: parsed.value,
                     updated_at: new Date().toISOString()
                 },
                 {
@@ -469,14 +485,14 @@
         if (error) throw error;
     }
 
-    /* --------------------------------------------------------
-       7. FIRST DEVICE / INITIAL MIGRATION
-       -------------------------------------------------------- */
+    /* ======================================================
+       INITIAL SYNCHRONIZATION
+       ====================================================== */
 
     async function initialSynchronization() {
-        setStatus("Cloud: loading data", "working");
+        setStatus("Cloud: loading account data", "working");
 
-        const { data, error } = await client
+        const { data, error } = await supabaseClient
             .from(TABLE)
             .select("storage_key,payload")
             .eq("user_id", userId);
@@ -493,15 +509,9 @@
         const pending = readPending();
 
         for (const key of SYNC_KEYS) {
-
             const localRaw = localStorage.getItem(key);
 
-            /*
-              Priority 1:
-              A pending local change has priority.
-              This protects unsent local work.
-            */
-
+            // Pending local edit/deletion has priority.
             if (
                 Object.prototype.hasOwnProperty.call(
                     pending,
@@ -513,11 +523,7 @@
                 continue;
             }
 
-            /*
-              Priority 2:
-              Existing cloud record wins on another device.
-            */
-
+            // Existing cloud data is applied to this device.
             if (cloudRecords.has(key)) {
                 applyingCloud = true;
 
@@ -534,24 +540,23 @@
                 continue;
             }
 
-            /*
-              Priority 3:
-              If cloud has no record, import local data.
-            */
-
+            // First device: upload its existing local data.
             if (localRaw !== null) {
                 await uploadKey(key);
             }
         }
-
-        setStatus("Cloud: initial sync complete", "ok");
     }
 
-    /* --------------------------------------------------------
-       8. AUTOMATIC STORAGE MONITOR
-       -------------------------------------------------------- */
+    /* ======================================================
+       AUTOMATIC STORAGE TRACKING
+       ====================================================== */
 
-    function queueUpload(key) {
+    function scheduleFlush(delay = 450) {
+        clearTimeout(uploadTimer);
+        uploadTimer = setTimeout(flushQueue, delay);
+    }
+
+    function queueChange(key, action) {
         if (
             !syncReady ||
             applyingCloud ||
@@ -560,117 +565,108 @@
             return;
         }
 
-        markPending(key, "upsert");
+        try {
+            markPending(key, action);
 
-        uploadQueue.set(key, ++sequence);
+            uploadQueue.set(key, ++sequence);
 
-        clearTimeout(uploadTimer);
+            setStatus("Cloud: syncing changes", "working");
 
-        uploadTimer = setTimeout(
-            flushQueue,
-            500
-        );
-    }
+            scheduleFlush();
 
-    function queueDelete(key) {
-        if (
-            !syncReady ||
-            applyingCloud ||
-            !isSyncKey(key)
-        ) {
-            return;
+        } catch (error) {
+            console.error(
+                "[Azadipour Cloud] Could not queue change:",
+                error
+            );
+
+            setStatus(
+                "Cloud: local save only - queue error",
+                "error"
+            );
         }
-
-        markPending(key, "delete");
-
-        uploadQueue.set(key, ++sequence);
-
-        clearTimeout(uploadTimer);
-
-        uploadTimer = setTimeout(
-            flushQueue,
-            500
-        );
     }
 
     async function flushQueue() {
-        if (!syncReady || uploadQueue.size === 0) {
+        if (
+            !syncReady ||
+            flushing ||
+            uploadQueue.size === 0
+        ) {
             return;
         }
 
-        const entries = [...uploadQueue.entries()];
+        flushing = true;
+        let failed = false;
 
-        for (const [key, version] of entries) {
+        try {
+            const entries = [...uploadQueue.entries()];
 
-            if (uploadQueue.get(key) !== version) {
-                continue;
-            }
-
-            try {
-                await uploadKey(key);
-
-                /*
-                  Do not remove a newer change from the queue.
-                */
-
-                if (uploadQueue.get(key) === version) {
-                    uploadQueue.delete(key);
-                    clearPending(key);
+            for (const [key, version] of entries) {
+                if (uploadQueue.get(key) !== version) {
+                    continue;
                 }
 
-            } catch (error) {
-                console.error(
-                    "[Azadipour Cloud] Upload error:",
-                    error
-                );
+                try {
+                    await uploadKey(key);
 
-                setStatus("Cloud: retry needed", "error");
+                    if (uploadQueue.get(key) === version) {
+                        uploadQueue.delete(key);
+                        clearPending(key);
+                    }
 
-                clearTimeout(uploadTimer);
+                } catch (error) {
+                    failed = true;
 
-                uploadTimer = setTimeout(
-                    flushQueue,
-                    5000
-                );
+                    console.error(
+                        "[Azadipour Cloud] Upload error:",
+                        error
+                    );
+
+                    setStatus(
+                        "Cloud: upload failed - retrying",
+                        "error"
+                    );
+                }
             }
-        }
 
-        if (uploadQueue.size === 0) {
-            setStatus("Cloud: saved", "ok");
+        } finally {
+            flushing = false;
+
+            if (uploadQueue.size > 0) {
+                scheduleFlush(failed ? 5000 : 700);
+            } else {
+                setStatus("Cloud: all changes saved", "ok");
+            }
         }
     }
 
     function installStorageTracking() {
-
         Storage.prototype.setItem = function(key, value) {
-
             nativeSetItem.call(this, key, value);
 
             if (this === localStorage) {
-                queueUpload(String(key));
+                queueChange(String(key), "upsert");
             }
         };
 
         Storage.prototype.removeItem = function(key) {
-
             nativeRemoveItem.call(this, key);
 
             if (this === localStorage) {
-                queueDelete(String(key));
+                queueChange(String(key), "delete");
             }
         };
     }
 
-    /* --------------------------------------------------------
-       9. REMOTE CHANGE HANDLING
-       -------------------------------------------------------- */
+    /* ======================================================
+       REMOTE CHANGE HANDLING
+       ====================================================== */
 
     function scheduleSafeReload() {
-
         clearTimeout(reloadTimer);
 
         reloadTimer = setTimeout(() => {
-
             const active = document.activeElement;
 
             if (
@@ -679,7 +675,7 @@
                 active.matches("input,textarea,select")
             ) {
                 setStatus(
-                    "Cloud: updated - refresh to view",
+                    "Cloud: update received - refresh to view",
                     "ok"
                 );
                 return;
@@ -687,27 +683,24 @@
 
             window.location.reload();
 
-        }, 800);
+        }, 900);
     }
 
     function applyRemoteRecord(record, eventType) {
-
         if (!record || !isSyncKey(record.storage_key)) {
             return;
         }
 
         const key = record.storage_key;
 
-        /*
-          Do not overwrite local edits waiting to upload.
-        */
-
-        if (uploadQueue.has(key)) {
+        if (
+            uploadQueue.has(key) ||
+            Object.prototype.hasOwnProperty.call(readPending(), key)
+        ) {
             return;
         }
 
         if (eventType === "DELETE") {
-
             if (localStorage.getItem(key) === null) {
                 return;
             }
@@ -720,7 +713,7 @@
                 applyingCloud = false;
             }
 
-            setStatus("Cloud: remote deletion received", "ok");
+            setStatus("Cloud: deletion received", "ok");
 
             scheduleSafeReload();
             return;
@@ -728,13 +721,14 @@
 
         const localRaw = localStorage.getItem(key);
 
-        const localValue = localRaw === null
+        const localParsed = localRaw === null
             ? null
             : parseJSON(localRaw);
 
         if (
-            localRaw !== null &&
-            stableStringify(localValue) ===
+            localParsed &&
+            localParsed.ok &&
+            stableStringify(localParsed.value) ===
             stableStringify(record.payload)
         ) {
             return;
@@ -752,9 +746,169 @@
             applyingCloud = false;
         }
 
-        setStatus("Cloud: updated from another device", "ok");
+        setStatus(
+            "Cloud: update received from another device",
+            "ok"
+        );
 
         scheduleSafeReload();
     }
 
-    /* -------
+    /* ======================================================
+       REALTIME SUBSCRIPTION
+       ====================================================== */
+
+    function subscribeRealtime() {
+        supabaseClient
+            .channel("azadipour-user-state-" + userId)
+            .on(
+                "postgres_changes",
+                {
+                    event: "*",
+                    schema: "public",
+                    table: TABLE,
+                    filter: "user_id=eq." + userId
+                },
+                payload => {
+                    const record =
+                        payload.eventType === "DELETE"
+                            ? payload.old
+                            : payload.new;
+
+                    applyRemoteRecord(
+                        record,
+                        payload.eventType
+                    );
+                }
+            )
+            .subscribe(status => {
+                if (status === "SUBSCRIBED") {
+                    setStatus(
+                        "Cloud: connected and synchronized",
+                        "ok"
+                    );
+
+                } else if (
+                    status === "CHANNEL_ERROR" ||
+                    status === "TIMED_OUT" ||
+                    status === "CLOSED"
+                ) {
+                    setStatus(
+                        "Cloud: live updates unavailable",
+                        "error"
+                    );
+                }
+            });
+    }
+
+    /* ======================================================
+       INITIALIZATION
+       ====================================================== */
+
+    async function bootstrap() {
+        await waitForDOM();
+
+        installStatus();
+
+        const config = window.AZADIPOUR_SUPABASE_CONFIG;
+
+        if (
+            !config ||
+            !config.url ||
+            !config.anonKey
+        ) {
+            throw new Error(
+                "Supabase configuration is missing."
+            );
+        }
+
+        if (
+            !window.supabase ||
+            typeof window.supabase.createClient !== "function"
+        ) {
+            throw new Error(
+                "Supabase library did not load."
+            );
+        }
+
+        supabaseClient = window.supabase.createClient(
+            config.url,
+            config.anonKey,
+            {
+                auth: {
+                    persistSession: true,
+                    autoRefreshToken: true,
+                    detectSessionInUrl: true
+                }
+            }
+        );
+
+        const { data, error } =
+            await supabaseClient.auth.getSession();
+
+        if (error) throw error;
+
+        let session = data.session;
+
+        if (!session) {
+            session = await showLogin();
+        }
+
+        if (!session) {
+            setStatus("Cloud: local-only mode", "normal");
+
+            finishReady({
+                connected: false,
+                reason: "not-signed-in"
+            });
+
+            return;
+        }
+
+        userId = session.user.id;
+
+        await initialSynchronization();
+
+        installStorageTracking();
+
+        syncReady = true;
+
+        subscribeRealtime();
+
+        finishReady({
+            connected: true,
+            userId: userId
+        });
+    }
+
+    window.addEventListener("online", () => {
+        if (syncReady && uploadQueue.size) {
+            scheduleFlush(300);
+        }
+    });
+
+    window.addEventListener("pagehide", () => {
+        if (syncReady && uploadQueue.size) {
+            flushQueue();
+        }
+    });
+
+    bootstrap().catch(error => {
+        console.error(
+            "[Azadipour Cloud] Initialization failed:",
+            error
+        );
+
+        setStatus(
+            "Cloud error: " +
+            (error.message || "check connection"),
+            "error"
+        );
+
+        finishReady({
+            connected: false,
+            error: error.message || String(error)
+        });
+    });
+
+})();
